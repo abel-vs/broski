@@ -1,0 +1,8 @@
+build/
+Broski.xcodeproj/
+.build/
+.swiftpm/
+DerivedData/
+.DS_Store
+*.p8
+.env*
