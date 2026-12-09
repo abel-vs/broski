@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// Broski: a 3D head on a 2D body. Drop it into any SwiftUI layout on iPhone, iPad or Mac.
+/// Broski in portrait or full-body framing. Drop it into any SwiftUI layout on iPhone, iPad or Mac.
 ///
 /// ```swift
 /// @State var broski = PersonaEngine()
@@ -16,22 +16,33 @@ public struct PersonaView: View {
     let engine: PersonaEngine
     var interactive: Bool
     var verticalBias: Double
+    var fullBody: Bool
+    var figure: PersonaFigure
+    private var figureInsets: SIMD2<Double>
+    @State private var framing = PersonaFraming()
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(engine: PersonaEngine, interactive: Bool = true, verticalBias: Double = 0) {
+    public init(engine: PersonaEngine, interactive: Bool = true, verticalBias: Double = 0, fullBody: Bool = false,
+                figure: PersonaFigure = .adam, fullBodyInsets: EdgeInsets = EdgeInsets()) {
         self.engine = engine
         self.interactive = interactive
         self.verticalBias = verticalBias
+        self.fullBody = fullBody
+        self.figure = figure
+        self.figureInsets = SIMD2(fullBodyInsets.top, fullBodyInsets.bottom)
     }
 
     public var body: some View {
         GeometryReader { geo in
-            let layout = PersonaLayout(size: geo.size, verticalBias: verticalBias)
-            MetalPersona(engine: engine, dark: colorScheme == .dark, verticalBias: verticalBias)
+            MetalPersona(engine: engine, dark: colorScheme == .dark, verticalBias: verticalBias,
+                         fullBody: fullBody, figure: figure, figureInsets: figureInsets, framing: framing,
+                         reduceMotion: reduceMotion)
                 .contentShape(Rectangle())
-                .modifier(PersonaInteractions(engine: engine, layout: layout, enabled: interactive))
+                .modifier(PersonaInteractions(engine: engine, size: geo.size, verticalBias: verticalBias,
+                                              figure: figure, figureInsets: figureInsets, framing: framing,
+                                              enabled: interactive))
         }
         .background(colorScheme == .dark ? Color.black : Color.white)
         .onAppear { engine.calm = reduceMotion }
@@ -50,7 +61,15 @@ public struct PersonaView: View {
 
 private struct PersonaInteractions: ViewModifier {
     let engine: PersonaEngine
-    let layout: PersonaLayout
+    let size: CGSize
+    let verticalBias: Double
+    let figure: PersonaFigure
+    let figureInsets: SIMD2<Double>
+    let framing: PersonaFraming
+    private var layout: PersonaLayout {
+        PersonaLayout(size: size, verticalBias: verticalBias, framing: framing.progress, figureInsets: figureInsets,
+                      morph: figure.morph)
+    }
     let enabled: Bool
 
     func body(content: Content) -> some View {
@@ -82,7 +101,7 @@ private struct PersonaInteractions: ViewModifier {
     }
 
     private func react(to point: CGPoint) {
-        if layout.isOnHead(point) {
+        if layout.isOnHead(point, headSize: engine.tuning.headSize) {
             // Boop: pick a playful reaction.
             engine.perform([.smile, .squint, .tilt, .surprised].randomElement()!)
         } else {
@@ -105,6 +124,12 @@ private struct MetalPersona: Representable {
     let dark: Bool
     let verticalBias: Double
 
+    let fullBody: Bool
+    let figure: PersonaFigure
+    let figureInsets: SIMD2<Double>
+    let framing: PersonaFraming
+    let reduceMotion: Bool
+
     final class Coordinator {
         var renderer: PersonaRenderer?
     }
@@ -113,7 +138,14 @@ private struct MetalPersona: Representable {
 
     private func makeView(_ context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
-        view.colorPixelFormat = .bgra8Unorm
+        // Wide colour: a 10-bit surface tagged Display P3, so the shader's P3 palette is shown as
+        // authored on every display (and colour-matched on non-P3 ones).
+        view.colorPixelFormat = .bgr10a2Unorm
+        #if os(macOS)
+        view.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
+        #else
+        (view.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
+        #endif
         view.depthStencilPixelFormat = .depth32Float
         view.sampleCount = PersonaRenderer.sampleCount
         view.preferredFramesPerSecond = 120
@@ -123,17 +155,26 @@ private struct MetalPersona: Representable {
         view.isOpaque = true
         view.isUserInteractionEnabled = false   // SwiftUI handles gestures
         #endif
-        let renderer = PersonaRenderer(view: view, engine: engine)
+        framing.setFullBody(fullBody, animated: false)
+        let renderer = PersonaRenderer(view: view, engine: engine, framing: framing)
         renderer?.darkTarget = dark ? 1 : 0
         renderer?.verticalBias = verticalBias
+        renderer?.figureInsets = figureInsets
+        renderer?.figure = figure
+        renderer?.reduceMotion = reduceMotion
+        renderer?.settleFigure()
         context.coordinator.renderer = renderer
         view.delegate = renderer
         return view
     }
 
     private func update(_ context: Context) {
+        framing.setFullBody(fullBody, animated: !reduceMotion)
         context.coordinator.renderer?.darkTarget = dark ? 1 : 0
         context.coordinator.renderer?.verticalBias = verticalBias
+        context.coordinator.renderer?.figureInsets = figureInsets
+        context.coordinator.renderer?.figure = figure
+        context.coordinator.renderer?.reduceMotion = reduceMotion
     }
 
     #if os(macOS)

@@ -12,6 +12,9 @@ public final class VoiceAttention {
     private var capture: AVAudioEngine?
     private var generation = 0
     private var dynamics = VoiceDynamics()
+    #if DEBUG
+    private var lastLog = Date.distantPast
+    #endif
     private var monitor: Task<Void, Never>?
     #if os(iOS)
     private var ownsSession = false
@@ -48,10 +51,19 @@ public final class VoiceAttention {
                     Task { @MainActor in
                         guard let self, self.generation == id, self.status == .listening else { return }
                         self.persona.voiceResponse = self.dynamics.sample(level: level, duration: dt)
+                        #if DEBUG
+                        if Date().timeIntervalSince(self.lastLog) > 1 {
+                            self.lastLog = Date()
+                            print("[broski] mic level", String(format: "%.1f dBFS", level))
+                        }
+                        #endif
                     }
                 })
                 try audio.start()
                 status = .listening
+                #if DEBUG
+                print("[broski] mic started:", format)
+                #endif
                 monitor = Task { [weak self] in
                     while !Task.isCancelled {
                         try? await Task.sleep(for: .milliseconds(500))
@@ -59,7 +71,12 @@ public final class VoiceAttention {
                         if !audio.isRunning { self.fail(); return }
                     }
                 }
-            } catch { fail() }
+            } catch {
+                #if DEBUG
+                print("[broski] mic failed:", error)
+                #endif
+                fail()
+            }
         }
     }
 

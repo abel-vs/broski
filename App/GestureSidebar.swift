@@ -10,6 +10,7 @@ struct GestureSidebar: View {
         ("Eyes", [.blink, .doubleBlink, .winkLeft, .winkRight, .squint]),
         ("Expressions", [.smile, .surprised, .think, .listen]),
         ("Head", [.tilt, .nod, .shake, .lookAround]),
+        ("Body", [.shrug]),
         ("State", [.sleep]),
     ]
 

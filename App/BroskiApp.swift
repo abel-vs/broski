@@ -61,6 +61,7 @@ extension PersonaGesture {
         case .think: "k"
         case .listen: "e"
         case .sleep: "z"
+        case .shrug: "u"
         }
     }
 }

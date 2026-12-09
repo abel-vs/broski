@@ -10,7 +10,7 @@ let package = Package(
     targets: [
         .target(
             name: "BroskiPersona",
-            resources: [.copy("Resources/Head.usdz")]
+            resources: [.copy("Resources/Head.usdz"), .copy("Resources/Adam.usdz"), .copy("Resources/Eve.usdz")]
         ),
     ]
 )

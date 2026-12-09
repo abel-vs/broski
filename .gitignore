@@ -6,3 +6,4 @@ DerivedData/
 .DS_Store
 *.p8
 .env*
+__pycache__/

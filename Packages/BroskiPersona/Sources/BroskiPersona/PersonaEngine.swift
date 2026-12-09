@@ -44,6 +44,9 @@ public final class PersonaEngine {
     @ObservationIgnored private var springs = Springs()
 
     @ObservationIgnored var voiceResponse = PoseDelta()
+    /// Lip-sync input for a future voice: the mouth shape for the audio being heard, nil when silent.
+    @ObservationIgnored var mouthSource: (@MainActor () -> MouthShape?)?
+    @ObservationIgnored public private(set) var isTalking = false
 
     public init() {}
 
@@ -83,6 +86,8 @@ public final class PersonaEngine {
         var yaw = 0.0, pitch = 0.0, roll = 0.0, lift = 0.0, lean = 0.0
         var blinkL = 0.0, blinkR = 0.0, smile = 0.0, squint = 0.0
         var eyeScale = 1.0, glow = 0.75, glowWidth = 0.5
+        var mouthOpen = 0.0, mouthWide = 0.0, mouthRound = 0.0
+        var shoulderL = 0.0, shoulderR = 0.0, shoulderWidth = 0.0
         var eye = SIMD2<Double>.zero
         var breath = 0.0
         var bodyShift = 0.0
@@ -113,6 +118,8 @@ public final class PersonaEngine {
         var d = PoseDelta()
         if !isAsleep {
             d = voiceResponse
+            // Something you're pointing at (or your tracked face) outranks "face the speaker".
+            if target != nil { d.look = nil; d.lookWeight = 0 }
             d.lean *= motion
             d.roll *= motion
             d.pitch *= motion
@@ -121,6 +128,21 @@ public final class PersonaEngine {
         for clip in clips { d.add(clip.gesture.delta(at: time - clip.start)) }
         if isAsleep { d.add(PersonaGesture.sleep.delta(at: time - sleepStart)) }
         if let l = d.look { look = simd_mix(look, l, SIMD2(repeating: d.lookWeight)) }
+
+        // Talking: the mouth follows the audio; intonation lifts the head, stressed syllables dip
+        // it, and Broski holds your gaze unless something else has its attention.
+        let speech = isAsleep ? nil : mouthSource?()
+        isTalking = speech != nil
+        var mouth = SIMD3(d.mouthOpen, d.mouthWide, d.mouthRound)
+        var speechPitch = 0.0, speechRoll = 0.0
+        if let m = speech {
+            mouth = SIMD3(max(mouth.x, m.open), max(mouth.y * (1 - m.energy), m.wide), max(mouth.z * (1 - m.energy), m.round))
+            speechPitch = m.pitch * 3.5 * deg * motion
+            speechRoll = m.pitch * 1.5 * deg * motion
+            d.glow += 0.22 * m.energy
+            d.eyeScale += 0.05 * max(m.pitch, 0)
+            if target == nil { look = simd_mix(look, SIMD2(0, 0.05), SIMD2(repeating: 0.6)) }
+        }
 
         // Idle blinking and tiny eye darts.
         if !isAsleep, time >= nextBlink {
@@ -134,12 +156,13 @@ public final class PersonaEngine {
 
         // Targets.
         let headYaw = look.x * 34 * deg + d.yaw
-        let headPitch = look.y * 20 * deg + d.pitch
-        let headRoll = -look.x * 4 * deg + d.roll + sin(time * 0.5) * 1.2 * deg * motion
+        let s = springs
+        let stress = s.stress.step(speech?.stress ?? 0, dt, 16)
+        let headPitch = look.y * 20 * deg + d.pitch + speechPitch - stress * 4.5 * deg * motion
+        let headRoll = -look.x * 4 * deg + d.roll + speechRoll + sin(time * 0.5) * 1.2 * deg * motion
         let eye = simd_clamp(look * 0.9 + (target == nil ? saccade : saccade * 0.3), SIMD2(-1, -1), SIMD2(1, 1))
         let breath = sin(time * 2 * .pi / 4.2) * motion
 
-        let s = springs
         var p = pose
         // Eyes lead, the head follows, the body trails: one target driving all three.
         p.eye = SIMD2(s.eyeX.step(eye.x, dt, 18), s.eyeY.step(eye.y, dt, 18))
@@ -149,6 +172,13 @@ public final class PersonaEngine {
         p.lift = s.lift.step(d.lift + breath * 0.006, dt, 7)
         p.lean = s.lean.step(d.lean, dt, 6)
         p.bodyShift = s.body.step(look.x * 0.022 + d.roll * 0.03, dt, 3)
+        // Shoulders are heavier than the head: slower springs, so motion reads as weight. They rise
+        // a touch on each in-breath, and the one the head leans towards lifts slightly.
+        let breathe = max(breath, 0) * 0.07
+        let leanTo = headRoll * 0.6
+        p.shoulderL = s.shoulderL.step(d.shoulderL + breathe + max(leanTo, 0), dt, 7.5)
+        p.shoulderR = s.shoulderR.step(d.shoulderR + breathe + max(-leanTo, 0), dt, 7.5)
+        p.shoulderWidth = s.shoulderWidth.step(d.shoulderWidth, dt, 5)
 
         p.blinkL = clamp(max(d.blinkL, 0) + tuning.lEyeBlink, 0, 1)
         p.blinkR = clamp(max(d.blinkR, 0) + tuning.rEyeBlink, 0, 1)
@@ -157,6 +187,10 @@ public final class PersonaEngine {
         p.eyeScale = s.eyeScale.step(1 + d.eyeScale, dt, 16)
         p.glow = s.glow.step(clamp(tuning.glow + d.glow, 0, 1.6), dt, 8)
         p.glowWidth = tuning.glowWidth
+        // Lips are quick: a jaw that lags even 50 ms reads as dubbed.
+        p.mouthOpen = max(0, s.mouthOpen.step(mouth.x, dt, 42))
+        p.mouthWide = max(0, s.mouthWide.step(mouth.y, dt, 30))
+        p.mouthRound = max(0, s.mouthRound.step(mouth.z, dt, 30))
         p.breath = breath
         p.time = time
         pose = p
@@ -210,4 +244,6 @@ struct Springs {
     let lift = Spring(), lean = Spring(), body = Spring()
     let smile = Spring(), squint = Spring()
     let eyeScale = Spring(1), glow = Spring(0.75)
+    let mouthOpen = Spring(), mouthWide = Spring(), mouthRound = Spring(), stress = Spring()
+    let shoulderL = Spring(), shoulderR = Spring(), shoulderWidth = Spring()
 }
