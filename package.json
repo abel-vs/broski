@@ -6,6 +6,7 @@
     "broski:ipad": "sh scripts/run.sh ipad",
     "broski:mac": "sh scripts/run.sh mac",
     "head": "sh scripts/make-head.sh",
+    "piece": "sh scripts/import-piece.sh",
     "asc:create": "sh scripts/asc-create-app.sh"
   }
 }

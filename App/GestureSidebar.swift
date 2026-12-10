@@ -9,8 +9,8 @@ struct GestureSidebar: View {
     private let groups: [(String, [PersonaGesture])] = [
         ("Eyes", [.blink, .doubleBlink, .winkLeft, .winkRight, .squint]),
         ("Expressions", [.smile, .surprised, .think, .listen]),
-        ("Head", [.tilt, .nod, .shake, .lookAround]),
-        ("State", [.sleep]),
+        ("Head", [.tilt, .nod, .shake, .lookAround, .jump, .spin]),
+        ("State", [.sleep, .glow]),
     ]
 
     var body: some View {
@@ -22,7 +22,7 @@ struct GestureSidebar: View {
                             engine.perform(gesture)
                         } label: {
                             HStack {
-                                Label(gesture == .sleep && engine.isAsleep ? "Wake" : gesture.title,
+                                Label(gesture.label(for: engine),
                                       systemImage: gesture.systemImage)
                                 Spacer()
                                 Text(String(gesture.shortcut.character).uppercased())

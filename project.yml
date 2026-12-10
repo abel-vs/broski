@@ -30,7 +30,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Broski
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Broski listens to your volume and pauses to react while the ear is on. Audio stays on your device."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Broski listens to your volume while the ear is on (on device). During a Live call, your voice is sent to OpenAI so Broski can talk with you."
         INFOPLIST_KEY_NSCameraUsageDescription: "Broski uses the camera to find your face so it can look at you. Video never leaves your device."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
@@ -41,6 +41,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: App/Broski.entitlements
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
+        # Embedded frameworks (WebRTC) live in Contents/Frameworks on the Mac.
+        LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]: "$(inherited) @executable_path/../Frameworks"
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         ENABLE_USER_SCRIPT_SANDBOXING: YES

@@ -7,10 +7,16 @@ let package = Package(
     products: [
         .library(name: "BroskiPersona", targets: ["BroskiPersona"]),
     ],
+    dependencies: [
+        // GPT Live over WebRTC: low-latency audio both ways, echo cancellation, events on a data channel.
+        .package(url: "https://github.com/stasel/WebRTC.git", exact: "158.0.0"),
+    ],
     targets: [
         .target(
             name: "BroskiPersona",
-            resources: [.copy("Resources/Head.usdz")]
+            dependencies: [.product(name: "WebRTC", package: "WebRTC")],
+            resources: ["Head", "Pawn", "Rook", "Knight", "Bishop", "Queen", "King"]
+                .map { .copy("Resources/\($0).usdz") }
         ),
     ]
 )

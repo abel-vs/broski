@@ -28,7 +28,7 @@ public struct PersonaView: View {
 
     public var body: some View {
         GeometryReader { geo in
-            let layout = PersonaLayout(size: geo.size, verticalBias: verticalBias)
+            let layout = PersonaLayout(size: geo.size, verticalBias: verticalBias, character: engine.character)
             MetalPersona(engine: engine, dark: colorScheme == .dark, verticalBias: verticalBias)
                 .contentShape(Rectangle())
                 .modifier(PersonaInteractions(engine: engine, layout: layout, enabled: interactive))
@@ -37,7 +37,7 @@ public struct PersonaView: View {
         .onAppear { engine.calm = reduceMotion }
         .onChange(of: reduceMotion) { _, calm in engine.calm = calm }
         .accessibilityElement()
-        .accessibilityLabel("Broski")
+        .accessibilityLabel(engine.character.title)
         .accessibilityValue(engine.isAsleep ? "Asleep" : "Awake")
         .accessibilityAddTraits(.isImage)
         .accessibilityActions {
@@ -82,7 +82,10 @@ private struct PersonaInteractions: ViewModifier {
     }
 
     private func react(to point: CGPoint) {
-        if layout.isOnHead(point) {
+        if layout.isOnHead(point), engine.character.isPiece {
+            // Like the Cody app: tap to hop the head, tap again mid-air to spin it.
+            engine.boop()
+        } else if layout.isOnHead(point) {
             // Boop: pick a playful reaction.
             engine.perform([.smile, .squint, .tilt, .surprised].randomElement()!)
         } else {
@@ -114,7 +117,7 @@ private struct MetalPersona: Representable {
     private func makeView(_ context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.colorPixelFormat = .bgra8Unorm
-        view.depthStencilPixelFormat = .depth32Float
+        view.depthStencilPixelFormat = .depth32Float_stencil8
         view.sampleCount = PersonaRenderer.sampleCount
         view.preferredFramesPerSecond = 120
         view.clearColor = dark ? MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)

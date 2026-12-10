@@ -31,7 +31,7 @@ public final class VoiceAttention {
             do {
                 #if os(iOS)
                 let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers])
+                try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
                 try session.setActive(true)
                 ownsSession = true
                 #endif

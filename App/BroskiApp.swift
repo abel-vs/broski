@@ -6,19 +6,24 @@ struct BroskiApp: App {
     @Environment(\.scenePhase) private var phase
     @State private var engine: PersonaEngine
     @State private var voice: VoiceAttention
+    @State private var speech: PersonaVoice
+    @State private var live: GPTLive
 
     init() {
         let engine = PersonaEngine()
         _engine = State(initialValue: engine)
         _voice = State(initialValue: VoiceAttention(engine: engine))
+        let speech = PersonaVoice(engine: engine)
+        _speech = State(initialValue: speech)
+        _live = State(initialValue: GPTLive(voice: speech, engine: engine))
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(engine: engine, voice: voice)
+            ContentView(engine: engine, voice: voice, speech: speech, live: live)
         }
         .onChange(of: phase) { _, phase in
-            if phase == .background { voice.stop() }
+            if phase == .background { voice.stop(); speech.stop(); live.stop() }
         }
         #if os(macOS)
         .defaultSize(width: 1280, height: 820)
@@ -61,6 +66,9 @@ extension PersonaGesture {
         case .think: "k"
         case .listen: "e"
         case .sleep: "z"
+        case .jump: "j"
+        case .spin: "p"
+        case .glow: "g"
         }
     }
 }

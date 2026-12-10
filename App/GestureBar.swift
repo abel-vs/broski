@@ -33,6 +33,17 @@ struct GestureBar: View {
     }
 
     private func label(for gesture: PersonaGesture) -> String {
-        gesture == .sleep && engine.isAsleep ? "Wake" : gesture.title
+        gesture.label(for: engine)
+    }
+}
+
+extension PersonaGesture {
+    /// State gestures show what pressing them will do.
+    @MainActor func label(for engine: PersonaEngine) -> String {
+        switch self {
+        case .sleep where engine.isAsleep: "Wake"
+        case .glow where engine.headGlow && engine.style == .classic: "Glow off"
+        default: title
+        }
     }
 }

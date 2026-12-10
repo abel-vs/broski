@@ -17,6 +17,10 @@ public enum PersonaGesture: String, CaseIterable, Identifiable, Sendable {
     case think
     case listen
     case sleep
+    case jump
+    case spin
+    /// A state, like sleep: toggles the classic style's colour-glowing head.
+    case glow
 
     public var id: String { rawValue }
 
@@ -36,6 +40,9 @@ public enum PersonaGesture: String, CaseIterable, Identifiable, Sendable {
         case .think: "Think"
         case .listen: "Listen"
         case .sleep: "Sleep"
+        case .jump: "Head jump"
+        case .spin: "Head spin"
+        case .glow: "Head glow"
         }
     }
 
@@ -55,10 +62,14 @@ public enum PersonaGesture: String, CaseIterable, Identifiable, Sendable {
         case .think: "ellipsis.bubble"
         case .listen: "ear"
         case .sleep: "moon.zzz"
+        case .jump: "arrow.up.circle"
+        case .spin: "arrow.clockwise.circle"
+        case .glow: "sparkles"
         }
     }
 
-    /// Clip length in seconds. `sleep` holds until something wakes Broski.
+    /// Clip length in seconds. `sleep` holds until something wakes Broski. `jump` and `spin` are
+    /// physics, run by the engine rather than as clips.
     var duration: Double {
         switch self {
         case .blink: 0.22
@@ -74,6 +85,7 @@ public enum PersonaGesture: String, CaseIterable, Identifiable, Sendable {
         case .think: 2.6
         case .listen: 3.0
         case .sleep: .infinity
+        case .jump, .spin, .glow: 0
         }
     }
 }
@@ -129,6 +141,8 @@ extension PersonaGesture {
         let t = time / duration
         let deg = Double.pi / 180
         switch self {
+        case .jump, .spin, .glow:
+            return d
         case .blink:
             let b = blinkPulse(time, at: 0, length: duration)
             d.blinkL = b; d.blinkR = b
